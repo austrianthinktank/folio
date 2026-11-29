@@ -407,6 +407,14 @@ input[type=range].rng{width:100%;accent-color:var(--racc)}
 .frow.sug{background:var(--s2);border-radius:14px;border:0;margin:6px 0;padding:8px 12px}.frow.sug>.ic:first-child{color:var(--p)}
 .fpbar{position:sticky;bottom:-20px;background:var(--s1);padding:12px 0 16px;margin-top:8px;display:flex;justify-content:flex-end}
 
+/* realistic page curl */
+.curl-back{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;z-index:4;pointer-events:none;will-change:transform}
+.curl-in{position:absolute;inset:0;background:var(--rbg);overflow:hidden}
+#reader[data-rt=light] .curl-in{background:#f7f7f7}#reader[data-rt=beige] .curl-in{background:#efeadf}#reader[data-rt=dark] .curl-in{background:#2a2a2a}
+.curl-in>.curl-ghost{opacity:.1;background:transparent}
+.curl-shade{position:absolute;inset:0;pointer-events:none}
+.curl-cast{position:absolute;inset:0;z-index:2;pointer-events:none}
+
 </style>
 </head>
 <body>
@@ -604,7 +612,7 @@ const Store = (() => {
 })();
 
 /* ===================== state ===================== */
-const DEF = { theme: 'light', font: 'Literata', size: 19, lh: 1.55, margin: 1, justify: true, spread: true, anim: 'slide', bright: 100, pdfFit: 'page', lang: 'English', shelves: [], u: 0 };
+const DEF = { theme: 'light', font: 'Literata', size: 19, lh: 1.55, margin: 1, justify: true, spread: true, anim: 'curl', animV: 2, bright: 100, pdfFit: 'page', lang: 'English', shelves: [], u: 0 };
 const S = {
   books: new Map(), ann: new Map(), files: new Set(),
   set: { ...DEF }, stats: { days: {} },
@@ -1631,16 +1639,63 @@ async function closeReader(fromUser = true) {
   renderAll();
 }
 
-/* page turning with Play Books-style slide */
-function animX(el, from, to, ms) {
-  return new Promise(res => {
-    el.style.transition = 'none'; el.style.transform = `translate3d(${from}px,0,0)`; el.getBoundingClientRect();
-    el.style.transition = `transform ${ms}ms cubic-bezier(.2,.75,.25,1)`; el.style.transform = `translate3d(${to}px,0,0)`;
-    let done = false; const fin = () => { if (done) return; done = true; el.style.transition = ''; res(); };
-    el.addEventListener('transitionend', fin, { once: true }); setTimeout(fin, ms + 90);
-  });
-}
+/* ===================== page turning (Play Books style) ===================== */
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const turnMode = () => (reduceMotion() ? 'none' : ['curl', 'slide', 'none'].includes(S.set.anim) ? S.set.anim : 'curl');
+const ease = t => 1 - Math.pow(1 - t, 3);
+function tween(ms, step) { return new Promise(res => { const t0 = performance.now(); const f = now2 => { const k = clamp((now2 - t0) / ms, 0, 1); step(ease(k)); if (k < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); }); }
+function setX(el, x) { if (el) el.style.transform = x ? `translate3d(${x}px,0,0)` : ''; }
+
+/* realistic curl: the turning page folds back along a line that follows the finger */
+const Curl = {
+  setup(e, t, dir, cy) {
+    const W = e.st.clientWidth, H = e.st.clientHeight;
+    const turning = dir > 0 ? e.live : t.L, under = dir > 0 ? t.L : e.live;
+    if (!t.L.parentNode) e.st.appendChild(t.L);
+    under.style.zIndex = 1; turning.style.zIndex = 3; turning.style.transform = ''; under.style.transform = '';
+    const cast = document.createElement('div'); cast.className = 'curl-cast';
+    const back = document.createElement('div'); back.className = 'curl-back';
+    const inner = document.createElement('div'); inner.className = 'curl-in';
+    if (turning.querySelector('.rf-content')) { const ghost = turning.cloneNode(true); ghost.className = 'layer curl-ghost'; ghost.removeAttribute('style'); ghost.inert = true; inner.appendChild(ghost); }
+    const shade = document.createElement('div'); shade.className = 'curl-shade'; inner.appendChild(shade);
+    back.appendChild(inner); e.st.append(cast, back);
+    return { W, H, cy, dir, turning, under, cast, back, inner, shade, P: dir > 0 ? { x: W, y: cy } : { x: -W, y: cy } };
+  },
+  clampP(c, P) {
+    const { W, H, cy } = c; let x = clamp(P.x, -W, W), y = clamp(P.y, -H * .1, H * 1.1);
+    const sx = 0, d1 = Math.hypot(x - sx, y - cy); if (d1 > W) { x = sx + (x - sx) * W / d1; y = cy + (y - cy) * W / d1; }
+    const oy = H - cy, D = Math.hypot(W, H), d2 = Math.hypot(x - sx, y - oy); if (d2 > D) { x = sx + (x - sx) * D / d2; y = oy + (y - oy) * D / d2; }
+    return { x, y };
+  },
+  draw(c, P) {
+    P = c.P = this.clampP(c, P); const { W, H, cy } = c; const C = { x: W, y: cy };
+    const dx = C.x - P.x, dy = C.y - P.y, len = Math.hypot(dx, dy);
+    if (len < .5) { c.turning.style.clipPath = ''; c.back.style.visibility = 'hidden'; c.cast.style.visibility = 'hidden'; return; }
+    c.back.style.visibility = ''; c.cast.style.visibility = '';
+    const n = { x: dx / len, y: dy / len }, M = { x: (C.x + P.x) / 2, y: (C.y + P.y) / 2 };
+    const side = X => (X.x - M.x) * n.x + (X.y - M.y) * n.y;
+    const cut = (keep) => { const R = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; const out = []; for (let i = 0; i < 4; i++) { const a = R[i], b = R[(i + 1) % 4], sa = side(a), sb = side(b), ia = keep(sa), ib = keep(sb); if (ia) out.push(a); if (ia !== ib) { const k = sa / (sa - sb); out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }); } } return out; };
+    const poly = pts => pts.length ? 'polygon(' + pts.map(p => `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`).join(',') + ')' : 'polygon(0 0,0 0,0 0)';
+    c.turning.style.clipPath = poly(cut(s => s <= 0));
+    c.inner.style.clipPath = poly(cut(s => s >= 0));
+    const ang = Math.atan2(-n.x, n.y), a2 = 2 * ang, ca = Math.cos(a2), sa = Math.sin(a2);
+    const e1 = M.x - (ca * M.x + sa * M.y), f1 = M.y - (sa * M.x - ca * M.y);
+    c.back.style.transform = `matrix(${ca},${sa},${sa},${-ca},${e1},${f1})`;
+    const th = Math.atan2(n.x, -n.y) * 180 / Math.PI; const Lg = Math.abs(W * n.x) + Math.abs(H * n.y);
+    const sf = (M.x - W / 2) * n.x + (M.y - H / 2) * n.y + Lg / 2; const fold = Math.max(0, Math.min(len / 2, W));
+    const dark = document.getElementById('reader').dataset.rt === 'dark';
+    c.shade.style.background = `linear-gradient(${th}deg, rgba(0,0,0,0) ${sf - 1}px, rgba(0,0,0,${dark ? .5 : .2}) ${sf}px, rgba(0,0,0,${dark ? .2 : .05}) ${sf + fold * .35}px, rgba(255,255,255,${dark ? 0 : .12}) ${sf + fold * .7}px, rgba(0,0,0,${dark ? .25 : .1}) ${sf + fold}px)`;
+    const sw = clamp(fold * .5, 14, 70);
+    c.cast.style.background = `linear-gradient(${th}deg, rgba(0,0,0,0) ${sf - 1}px, rgba(0,0,0,${dark ? .6 : .3}) ${sf}px, rgba(0,0,0,0) ${sf + sw}px)`;
+  },
+  end(c) { c.back.remove(); c.cast.remove(); for (const L of [c.turning, c.under]) { L.style.clipPath = ''; L.style.zIndex = ''; L.style.transform = ''; } },
+  path(c, k) { const { W, H, cy } = c; const lift = (cy > H / 2 ? -1 : 1) * H * .1 * Math.sin(Math.PI * k); return { x: W - 2 * W * k, y: cy + lift }; },
+};
+async function animCurl(c, to, ms) {
+  const from = { ...c.P }; const end = to === 'turned' ? { x: -c.W, y: c.cy } : { x: c.W, y: c.cy };
+  const dist = Math.hypot(end.x - from.x, end.y - from.y); ms = ms || clamp(dist / (2 * c.W) * 560, 160, 560);
+  await tween(ms, k => { const arc = (c.cy > c.H / 2 ? -1 : 1) * c.H * .06 * Math.sin(Math.PI * k) * (dist / (2 * c.W)); Curl.draw(c, { x: from.x + (end.x - from.x) * k, y: from.y + (end.y - from.y) * k + arc }); });
+}
 async function turn(dir, o = {}) {
   const e = R.eng; if (!e || R.busy) return;
   R.lastAct = now();
@@ -1648,16 +1703,18 @@ async function turn(dir, o = {}) {
   R.busy = true; hideSel(); $('#footPop').hidden = true;
   try {
     const t = o.t || await e.turnLayer(dir); if (!t || !R.open) return;
-    const anim = S.set.anim !== 'none' && !reduceMotion();
-    if (!anim) { e.commit(t, dir); return; }
-    const W = e.st.clientWidth;
+    const mode = turnMode(); const W = e.st.clientWidth;
+    if (mode === 'none') { e.commit(t, dir); return; }
     if (!t.L.parentNode) e.st.appendChild(t.L);
-    const mover = dir > 0 ? e.live : t.L;
-    const from = dir > 0 ? (o.dx || 0) : -W + (o.dx || 0);
-    const to = dir > 0 ? -W : 0;
-    mover.classList.add('lift');
-    await animX(mover, from, to, Math.round(clamp(Math.abs(to - from) / W * 340, 140, 340)));
-    mover.classList.remove('lift'); mover.style.transform = '';
+    if (mode === 'curl') {
+      const c = o.c || Curl.setup(e, t, dir, o.cy ?? e.st.clientHeight);
+      if (!o.c) Curl.draw(c, dir > 0 ? { x: W, y: c.cy } : { x: -W, y: c.cy });
+      await animCurl(c, dir > 0 ? 'turned' : 'flat');
+      Curl.end(c); e.commit(t, dir); return;
+    }
+    const dx = o.dx || 0; const ms = Math.round(clamp((W - Math.abs(dx)) / W * 320, 120, 320));
+    if (dir > 0) { const a = e.live, b = t.L; await tween(ms, k => { const x = dx + (-W - dx) * k; setX(a, x); setX(b, W + x); }); setX(a, 0); setX(b, 0); }
+    else { const a = t.L, b = e.live; await tween(ms, k => { const x = dx + (W - dx) * k; setX(a, -W + x); setX(b, x); }); setX(a, 0); setX(b, 0); }
     e.commit(t, dir);
   } catch (err) { console.warn(err); }
   finally { R.busy = false; if (R.open) R.changed(true); }
@@ -1669,7 +1726,6 @@ async function jumpTo(loc, flash) {
   await e.goTo(loc); R.changed();
   if (flash) { if (e.kind === 'reflow' && flash.len) e.flash(loc.off, loc.off + flash.len); else if (e.kind === 'pdf' && flash.q) e.flashText(flash.q); }
 }
-
 async function jumpGlobal(n) { const e = R.eng; if (!e) return; const inf = e.info(); R.jump = { loc: e.loc(), page: inf.page }; $('#rJumpLbl').textContent = 'Back to page ' + inf.page; $('#rJump').hidden = false; clearTimeout(R.jumpT); R.jumpT = setTimeout(() => { $('#rJump').hidden = true; }, 12000); await e.goGlobal(n); R.changed(); }
 
 /* gestures */
@@ -1678,9 +1734,14 @@ function hasSel() { const s = getSelection(); return s && s.rangeCount && !s.isC
 function stagePointerDown(ev) {
   if (!R.eng || (ev.button && ev.button !== 0)) return;
   R.lastAct = now();
-  if (ev.pointerType === 'touch') { G.touches = (G.touches || 0) + 1; }
   if (G.id != null && ev.pointerType === 'touch' && R.eng.kind === 'pdf') { G.pinch = { a: { x: G.x, y: G.y }, b: { x: ev.clientX, y: ev.clientY }, d0: Math.hypot(ev.clientX - G.x, ev.clientY - G.y), id2: ev.pointerId, f: 1 }; G.drag = false; return; }
-  Object.assign(G, { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, t0: now(), drag: false, moved: false, dir: 0, t: null, tp: null, dx: 0, vx: 0, lt: now(), lx: ev.clientX, target: ev.target, type: ev.pointerType, pinch: null, selAtDown: hasSel() });
+  if (G.drag) return;
+  const r = rStage().getBoundingClientRect();
+  Object.assign(G, { id: ev.pointerId, x0: ev.clientX - r.left, y0: ev.clientY - r.top, x: ev.clientX - r.left, y: ev.clientY - r.top, ox: r.left, oy: r.top, t0: now(), drag: false, moved: false, dir: 0, t: null, tp: null, c: null, dx: 0, vx: 0, lt: now(), lx: ev.clientX, target: ev.target, type: ev.pointerType, pinch: null, selAtDown: hasSel(), dead: false });
+}
+function dragPos(G, W) {
+  if (G.dir > 0) return { x: W - (G.x0 - G.x) * 1.15, y: G.c ? G.c.cy + (G.y - G.y0) * .8 : G.y };
+  return { x: 2 * G.x - W, y: G.c ? G.c.cy + (G.y - G.y0) * .5 : G.y };
 }
 function stagePointerMove(ev) {
   if (G.pinch && (ev.pointerId === G.id || ev.pointerId === G.pinch.id2)) {
@@ -1688,48 +1749,57 @@ function stagePointerMove(ev) {
     const d = Math.hypot(G.pinch.a.x - G.pinch.b.x, G.pinch.a.y - G.pinch.b.y); G.pinch.f = clamp(d / (G.pinch.d0 || 1), .5, 4); R.eng.pinch?.(G.pinch.f, 'move'); return;
   }
   if (ev.pointerId !== G.id || !R.eng) return;
-  const dx = ev.clientX - G.x0, dy = ev.clientY - G.y0; G.x = ev.clientX; G.y = ev.clientY;
+  G.x = ev.clientX - G.ox; G.y = ev.clientY - G.oy; const dx = G.x - G.x0, dy = G.y - G.y0;
   if (Math.abs(dx) > 8 || Math.abs(dy) > 8) G.moved = true;
   const t = now(); if (t - G.lt > 0) { G.vx = .7 * G.vx + .3 * ((ev.clientX - G.lx) / (t - G.lt)); G.lt = t; G.lx = ev.clientX; }
+  const e = R.eng; const W = e.st.clientWidth, H = e.st.clientHeight; const mode = turnMode();
   if (!G.drag) {
-    if (G.type === 'mouse' || G.selAtDown || hasSel() || R.busy || R.eng.zoomed) return;
-    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-      G.drag = true; G.dir = dx < 0 ? 1 : -1; hideSel(); if (R.chrome) setChrome(false);
-      try { G.cap = ev.target.setPointerCapture ? (rStage().setPointerCapture(ev.pointerId), true) : false; } catch { }
-      if (R.eng.canTurn(G.dir) && S.set.anim !== 'none') {
-        G.tp = R.eng.turnLayer(G.dir).then(tl => { if (!tl) return null; if (!G.drag || G.dead) { tl.L.remove(); return null; } G.t = tl; if (!tl.L.parentNode) R.eng.st.appendChild(tl.L); if (G.dir < 0) { tl.L.classList.add('lift'); tl.L.style.transform = `translate3d(${-R.eng.st.clientWidth + Math.max(0, G.dx)}px,0,0)`; } return tl; }).catch(() => null);
-      }
-    } else return;
+    if (G.type === 'mouse' || G.selAtDown || hasSel() || R.busy || e.zoomed) return;
+    if (!(Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.1)) return;
+    G.drag = true; G.dir = dx < 0 ? 1 : -1; hideSel(); if (R.chrome) setChrome(false);
+    try { rStage().setPointerCapture(ev.pointerId); } catch { }
+    if (e.canTurn(G.dir) && mode !== 'none') {
+      R.busy = true;
+      G.tp = e.turnLayer(G.dir).then(tl => {
+        if (!tl) return null; if (G.dead) { tl.L.remove(); return null; }
+        G.t = tl; if (!tl.L.parentNode) e.st.appendChild(tl.L);
+        if (mode === 'curl') { G.c = Curl.setup(e, tl, G.dir, G.y0 > H / 2 ? H : 0); Curl.draw(G.c, dragPos(G, W)); }
+        else if (G.dir > 0) { setX(e.live, G.dx); setX(tl.L, W + G.dx); } else { setX(tl.L, -W + G.dx); setX(e.live, G.dx); }
+        return tl;
+      }).catch(() => null);
+    }
   }
-  ev.preventDefault && ev.cancelable && ev.preventDefault();
-  const W = R.eng.st.clientWidth;
-  if (!R.eng.canTurn(G.dir) || S.set.anim === 'none') { G.dx = dx * .22; R.eng.live.style.transform = `translate3d(${G.dx}px,0,0)`; return; }
-  if (G.dir > 0) { G.dx = Math.min(0, dx); R.eng.live.classList.add('lift'); R.eng.live.style.transform = `translate3d(${G.dx}px,0,0)`; }
-  else { G.dx = Math.max(0, dx); if (G.t) G.t.L.style.transform = `translate3d(${-W + G.dx}px,0,0)`; }
+  if (ev.cancelable) ev.preventDefault();
+  if (!e.canTurn(G.dir) || mode === 'none') { G.dx = dx * .22; setX(e.live, G.dx); return; }
+  G.dx = G.dir > 0 ? Math.min(0, dx) : Math.max(0, dx);
+  if (mode === 'curl') { if (G.c) Curl.draw(G.c, dragPos(G, W)); return; }
+  if (G.dir > 0) { setX(e.live, G.dx); if (G.t) setX(G.t.L, W + G.dx); }
+  else { setX(e.live, G.dx); if (G.t) setX(G.t.L, -W + G.dx); }
 }
 async function stagePointerUp(ev) {
   if (G.pinch) { if (ev.pointerId === G.id || ev.pointerId === G.pinch.id2) { const f = G.pinch.f; G.pinch = null; G.id = null; R.eng?.pinch?.(f, 'end'); } return; }
   if (ev.pointerId !== G.id || !R.eng) return;
-  G.id = null;
-  const e = R.eng; const W = e.st.clientWidth;
+  G.id = null; const e = R.eng; const W = e.st.clientWidth; const mode = turnMode();
   if (G.drag) {
     G.drag = false;
-    if (!e.canTurn(G.dir) || S.set.anim === 'none') {
-      const commit = S.set.anim === 'none' && e.canTurn(G.dir) && Math.abs(ev.clientX - G.x0) > 40;
-      await animX(e.live, G.dx, 0, 180); e.live.style.transform = '';
+    if (!e.canTurn(G.dir) || mode === 'none') {
+      const commit = mode === 'none' && e.canTurn(G.dir) && Math.abs(G.x - G.x0) > 40;
+      await tween(170, k => setX(e.live, G.dx * (1 - k))); setX(e.live, 0);
       if (commit) turn(G.dir); else if (!e.canTurn(G.dir) && G.dir > 0) toast('You are on the last page');
       return;
     }
-    const fling = Math.abs(G.vx) > .35 && Math.sign(-G.vx) === G.dir;
-    const far = Math.abs(G.dx) > W * .22;
+    const fling = Math.abs(G.vx) > .3 && Math.sign(-G.vx) === G.dir;
+    const far = Math.abs(G.x - G.x0) > W * .2;
     const tl = G.t || await G.tp;
-    if ((fling || far) && tl) { turn(G.dir, { t: tl, dx: G.dx }); }
-    else {
-      G.dead = true;
-      if (G.dir > 0) { await animX(e.live, G.dx, 0, 200); e.live.classList.remove('lift'); e.live.style.transform = ''; }
-      else if (tl) { await animX(tl.L, -W + G.dx, -W, 200); }
-      if (tl) tl.L.remove(); G.dead = false;
-    }
+    R.busy = false;
+    if (!tl) return;
+    if (fling || far) { await turn(G.dir, { t: tl, dx: G.dx, c: G.c }); return; }
+    R.busy = true;
+    try {
+      if (mode === 'curl' && G.c) { await animCurl(G.c, G.dir > 0 ? 'flat' : 'turned'); Curl.end(G.c); }
+      else if (G.dir > 0) { const d = G.dx; await tween(200, k => { setX(e.live, d * (1 - k)); setX(tl.L, W + d * (1 - k)); }); }
+      else { const d = G.dx; await tween(200, k => { setX(tl.L, -W + d * (1 - k)); setX(e.live, d * (1 - k)); }); }
+    } finally { setX(e.live, 0); tl.L.remove(); G.c = null; R.busy = false; }
     return;
   }
   if (ev.type === 'pointercancel') return;
@@ -1738,7 +1808,7 @@ async function stagePointerUp(ev) {
 function stagePointerCancel(ev) {
   if (G.pinch) { R.eng?.pinch?.(1, 'end'); G.pinch = null; G.id = null; return; }
   if (ev.pointerId !== G.id) return;
-  if (G.drag && R.eng) { const e = R.eng; G.drag = false; G.dead = true; const tl = G.t; e.live.classList.remove('lift'); e.live.style.transform = ''; if (tl) tl.L.remove(); G.dead = false; }
+  if (G.drag && R.eng) { const e = R.eng; G.drag = false; G.dead = true; if (G.c) Curl.end(G.c); setX(e.live, 0); if (G.t) G.t.L.remove(); G.c = null; R.busy = false; }
   G.id = null;
 }
 async function tapAt(ev, target) {
@@ -1858,7 +1928,7 @@ function displaySheet() {
   <div class="opt"><span class="lab">Line spacing</span>${seg('lh', [[1.35, 'Compact'], [1.55, 'Normal'], [1.8, 'Relaxed']])}</div>
   <div class="opt"><span class="lab">Margins</span>${seg('margin', [[0, 'Narrow'], [1, 'Normal'], [2, 'Wide']])}</div>
   ${sw('justify', 'Justify text')}${wide ? sw('spread', 'Two pages side by side') : ''}`}
-  <div class="opt" style="margin-top:12px"><span class="lab">Page turn</span>${seg('anim', [['slide', 'Slide'], ['none', 'None']])}</div>
+  <div class="opt" style="margin-top:12px"><span class="lab">Page turn</span>${seg('anim', [['curl', 'Realistic'], ['slide', 'Slide'], ['none', 'None']])}</div>
   <div class="opt"><span class="lab">Brightness</span><input class="rng" type="range" min="35" max="100" value="${s.bright ?? 100}" id="brRange" aria-label="Brightness"></div>`;
   const body = RSheet.open('Display options', html);
   const relayout = debounce(async () => { if (!R.eng) return; if (R.eng.kind === 'reflow') await fontsReady(); await R.eng.relayout(); R.changed(); }, 160);
@@ -2558,6 +2628,7 @@ async function boot() {
     if (set) S.set = { ...DEF, ...set }; if (stats && stats.days) S.stats = stats;
   } catch (e) { console.warn(e); }
   if (!THEMES[S.set.theme]) S.set.theme = 'light';
+  if (S.set.animV !== 2) { S.set.anim = 'curl'; S.set.animV = 2; }
   await Folders.load();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { }
   const v = (location.hash || '').slice(1); go(['home', 'library', 'notes'].includes(v) ? v : 'home', false);
