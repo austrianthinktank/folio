@@ -391,6 +391,22 @@ input[type=range].rng{width:100%;accent-color:var(--racc)}
 .tts .rate{height:36px;padding:0 10px;border-radius:18px;font-weight:500}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+/* folders */
+.lstat{margin:8px 0 0;font-size:13px;color:var(--p);display:flex;align-items:center;gap:8px}
+.lstat::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--s4);border-top-color:var(--p);animation:spin .9s linear infinite;flex:none}
+.fold{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.fold .fic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--sc);color:var(--onsc);flex:none}
+.fold .fic.drive{background:var(--pc);color:var(--onpc)}
+.fold .fm{flex:1;min-width:150px}.fold .fm b{display:block;font-weight:500}.fold .fm small{color:var(--ink2);font-size:13px}
+.fold .facts{display:flex;align-items:center;gap:2px;margin-left:auto}
+.fadd{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin:8px 0 4px;font-size:13px;color:var(--ink2)}
+.crumbs button{padding:6px 8px;border-radius:8px;color:var(--p);font-weight:500}.crumbs button:last-of-type{color:var(--ink)}
+.frow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:52px;padding:6px 4px;border-bottom:1px solid var(--line2)}
+.frow>.ic:first-child{color:var(--ink2)}.frow span{flex:1}.frow small{display:block;font-size:12px;color:var(--ink3)}
+.frow.sug{background:var(--s2);border-radius:14px;border:0;margin:6px 0;padding:8px 12px}.frow.sug>.ic:first-child{color:var(--p)}
+.fpbar{position:sticky;bottom:-20px;background:var(--s1);padding:12px 0 16px;margin-top:8px;display:flex;justify-content:flex-end}
+
 </style>
 </head>
 <body>
@@ -408,13 +424,15 @@ input[type=range].rng{width:100%;accent-color:var(--racc)}
     <section class="view on" id="v-home"></section>
     <section class="view" id="v-library">
       <div class="sec">
-        <div class="tabs" role="tablist"><button class="tab on" data-ltab="books" role="tab">Your books</button><button class="tab" data-ltab="shelves" role="tab">Shelves</button></div>
+        <div class="tabs" role="tablist"><button class="tab on" data-ltab="books" role="tab">Your books</button><button class="tab" data-ltab="shelves" role="tab">Shelves</button><button class="tab" data-ltab="folders" role="tab">Folders</button></div>
+        <p class="lstat" id="libStatus" hidden></p>
         <div id="libBooks">
           <div class="chips" id="chips"></div>
           <div class="tools"><button class="btn" id="sortBtn" data-ic="sort"><span id="sortLbl">Recent</span></button><span id="libCount"></span><button class="ib" id="layoutBtn" aria-label="Change layout" data-ic="list"></button></div>
           <div id="libList"></div>
         </div>
         <div id="libShelves" hidden></div>
+        <div id="libFolders" hidden></div>
       </div>
     </section>
     <section class="view" id="v-notes"></section>
@@ -519,7 +537,7 @@ const IC = {
   sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
   folder: 'M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
   upload: 'M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z',
-  drive: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z',
+  drive: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
   bm0: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z',
   bm1: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z',
   aa: 'M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z',
@@ -684,10 +702,11 @@ function coverHTML(b, badge = '') {
   const [c1, c2] = PAL[hashStr(b.title || '') % PAL.length];
   return `<div class="cover gen" style="--c1:${c1};--c2:${c2}"><span class="gt">${esc(b.title)}</span><span class="ga">${esc(b.author || '')}</span>${bd}</div>`;
 }
-function fileBadge(b) { if (S.files.has(b.id)) return ''; return b.driveId ? 'drive' : b.fileAsset ? 'clouddl' : 'phone'; }
-const remoteOf = b => (b.driveId && Drive.ok ? 'drive' : b.fileAsset && Cloud.ready ? 'claude' : '');
+function fileBadge(b) { if (isLocalBook(b)) return ''; return b.driveId ? 'drive' : b.fileAsset ? 'clouddl' : 'phone'; }
+const remoteOf = b => (b.local && Folders.localById(b.local.fid)?.handle ? 'local' : b.driveId && Drive.ok ? 'drive' : b.fileAsset && Cloud.ready ? 'claude' : '');
 async function fetchRemote(b) {
   if (MEMF.has(b.id)) return MEMF.get(b.id);
+  if (b.local) return Folders.readLocal(b, true);
   if (b.driveId && Drive.ok) { const f = await Drive.download({ id: b.driveId, title: b.fileName || b.title, mimeType: MIME[b.format] }); const blob = new Blob([await f.arrayBuffer()], { type: MIME[b.format] }); MEMF.set(b.id, blob); return blob; }
   if (b.fileAsset && Cloud.ready) { const blob = await Cloud.fetchFile(b, false); MEMF.set(b.id, blob); return blob; }
   throw new Error('the book file is not reachable from here');
@@ -718,9 +737,9 @@ function bookCard(b, mode = 'grid') {
 }
 const EMPTY_ART = `<svg class="art" viewBox="0 0 260 170" aria-hidden="true"><ellipse cx="130" cy="156" rx="112" ry="10" fill="var(--s3)"/><g transform="translate(46 22)"><rect x="0" y="18" width="52" height="112" rx="5" fill="#d3e3fd"/><rect x="6" y="30" width="40" height="5" rx="2.5" fill="#0b57d0" opacity=".5"/><rect x="58" y="0" width="58" height="130" rx="5" fill="#0b57d0"/><rect x="66" y="16" width="42" height="6" rx="3" fill="#fff" opacity=".85"/><rect x="66" y="28" width="28" height="4" rx="2" fill="#fff" opacity=".55"/><path d="M98 0h12v28l-6-4-6 4z" fill="#fdd663"/><rect x="122" y="30" width="46" height="100" rx="5" fill="#c2e7ff" transform="rotate(8 145 80)"/></g></svg>`;
 function emptyHTML() {
-  return `<div class="empty">${EMPTY_ART}<h2>Your library is empty</h2><p>Add EPUB, PDF or text files. They stay on this device and open without internet.</p>
-  <div class="acts"><button class="btn fill" data-act="add-device">${ic('upload')}Add from this device</button>${Drive.ok ? `<button class="btn tonal" data-act="add-drive">${ic('drive')}Browse Google Drive</button>` : ''}</div>
-  <p class="drophint">${matchMedia('(pointer:fine)').matches ? 'You can also drag files onto this window.' : 'On Android, the file picker also shows your Google Drive.'}</p></div>`;
+  return `<div class="empty">${EMPTY_ART}<h2>Choose your books folder</h2><p>Point Folio at a folder once. Every EPUB and PDF in it, subfolders included, appears here, and new books show up by themselves.</p>
+  <div class="acts">${Drive.ok ? `<button class="btn fill" data-act="link-drive">${ic('drive')}Google Drive folder</button>` : ''}<button class="btn ${Drive.ok ? 'tonal' : 'fill'}" data-act="link-local">${ic('folder')}Folder on this device</button><button class="btn text" data-act="add-device">Or add single files</button></div>
+  <p class="drophint">${matchMedia('(pointer:fine)').matches ? 'You can also drag files or a folder onto this window.' : ''}</p></div>`;
 }
 function renderHome() {
   const el = $('#v-home'); const list = liveBooks();
@@ -754,23 +773,30 @@ function renderChips() {
   const shelves = S.set.shelves || [];
   const base = [['all', 'All'], ['reading', 'Reading'], ['new', 'Not started'], ['finished', 'Finished'], ['device', 'Available offline']];
   const html = base.map(([k, l]) => `<button class="chip ${S.filter === k ? 'on' : ''}" data-filter="${k}">${S.filter === k ? ic('check') : ''}${esc(l)}</button>`).join('')
+    + (S.filter.startsWith('folder:') ? `<button class="chip on" data-filter="${esc(S.filter)}">${ic('folder')}${esc(Folders.all().find(x => 'folder:' + x.id === S.filter)?.name || 'Folder')}</button>` : '')
+    + cats().map(s => `<button class="chip ${S.filter === 'cat:' + s ? 'on' : ''}" data-filter="cat:${esc(s)}">${ic('folder')}${esc(s)}</button>`).join('')
     + shelves.map(s => `<button class="chip ${S.filter === 'shelf:' + s ? 'on' : ''}" data-filter="shelf:${esc(s)}">${ic('label')}${esc(s)}</button>`).join('')
     + `<button class="chip" data-act="new-shelf">${ic('add')}New shelf</button>`;
   $('#chips').innerHTML = html;
 }
+const cats = () => [...new Set(liveBooks().map(b => b.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 function filtered() {
   const f = S.filter; let list = liveBooks().filter(b => matchQ(b, S.q));
   if (f === 'reading') list = list.filter(b => b.progress > 0 && !b.finishedAt);
   else if (f === 'new') list = list.filter(b => !(b.progress > 0) && !b.finishedAt);
   else if (f === 'finished') list = list.filter(b => b.finishedAt);
-  else if (f === 'device') list = list.filter(b => S.files.has(b.id));
+  else if (f === 'device') list = list.filter(b => isLocalBook(b));
+  else if (f.startsWith('folder:')) { const id = f.slice(7); list = list.filter(b => b.folder === id); }
+  else if (f.startsWith('cat:')) { const s = f.slice(4); list = list.filter(b => b.cat === s); }
   else if (f.startsWith('shelf:')) { const s = f.slice(6); list = list.filter(b => (b.shelves || []).includes(s)); }
   return sorted(list);
 }
 function renderLibrary() {
   $$('.tab').forEach(t => t.classList.toggle('on', t.dataset.ltab === S.ltab));
-  $('#libBooks').hidden = S.ltab !== 'books'; $('#libShelves').hidden = S.ltab !== 'shelves';
+  $('#libBooks').hidden = S.ltab !== 'books'; $('#libShelves').hidden = S.ltab !== 'shelves'; $('#libFolders').hidden = S.ltab !== 'folders';
+  renderFolderStatus();
   if (S.ltab === 'shelves') return renderShelves();
+  if (S.ltab === 'folders') return renderFolders();
   renderChips();
   const list = filtered(); const all = liveBooks().length;
   $('#sortLbl').textContent = SORTS[S.sort] || 'Recent';
@@ -784,7 +810,8 @@ function renderLibrary() {
 function renderShelves() {
   const el = $('#libShelves'); const shelves = S.set.shelves || [];
   const rows = shelves.map(s => { const bs = liveBooks().filter(b => (b.shelves || []).includes(s)); return `<button class="shelf" data-filter="shelf:${esc(s)}"><span class="stack">${bs.slice(0, 3).map((b, i) => `<span style="position:absolute;left:${i * 20}px;width:40px">${coverHTML(b)}</span>`).join('') || `<span class="cover" style="width:40px"></span>`}</span><span><b>${esc(s)}</b><small>${plural(bs.length, 'book')}</small></span></button>`; }).join('');
-  el.innerHTML = `${rows || '<div class="empty"><h2>No shelves yet</h2><p>Shelves group your books, for example “AI”, “Psychology” or “To read”.</p></div>'}<div class="acts" style="justify-content:flex-start"><button class="btn tonal" data-act="new-shelf">${ic('add')}New shelf</button></div>`;
+  const catRows = cats().map(s => { const bs = liveBooks().filter(b => b.cat === s); return `<button class="shelf" data-filter="cat:${esc(s)}"><span class="stack">${bs.slice(0, 3).map((b, i) => `<span style="position:absolute;left:${i * 20}px;width:40px">${coverHTML(b)}</span>`).join('')}</span><span><b>${esc(s)}</b><small>${plural(bs.length, 'book')} · from your folder</small></span></button>`; }).join('');
+  el.innerHTML = catRows + `${rows || (catRows ? '' : '<div class="empty"><h2>No shelves yet</h2><p>Shelves group your books, for example “AI”, “Psychology” or “To read”. Subfolders of a linked folder become shelves by themselves.</p></div>')}<div class="acts" style="justify-content:flex-start"><button class="btn tonal" data-act="new-shelf">${ic('add')}New shelf</button></div>`;
 }
 function renderNotes() {
   const el = $('#v-notes'); const groups = [];
@@ -866,12 +893,13 @@ async function importOne(file, extra = {}) {
   const buf = await file.arrayBuffer(); const u8 = new Uint8Array(buf, 0, Math.min(8, buf.byteLength));
   const fmt = sniff(file.name || '', file.type || '', u8);
   if (!fmt) throw new Error('only EPUB, PDF and TXT files are supported');
-  const hash = await sha256(buf); const id = 'b' + hash.slice(0, 24);
+  const id = extra.driveId ? await idFor('drive', extra.driveId) : 'b' + (await sha256(buf)).slice(0, 24);
   const blob = new Blob([buf], { type: MIME[fmt] });
   const ex = S.books.get(id);
   const keep = extra.source !== 'drive' || !!extra.offline;
   if (ex && !ex.del) {
     if (extra.driveId && !ex.driveId) await touchBook(ex, { driveId: extra.driveId });
+    if (ex.meta === 'pending') await enrich(ex, blob);
     if (keep && !S.files.has(id)) { await Store.put('files', id, blob); S.files.add(id); renderAll(); toast(`“${ex.title}” is now available offline`); return null; }
     MEMF.set(id, blob);
     if (!extra.quiet) toast(`“${ex.title}” is already in your library`); return null;
@@ -885,6 +913,7 @@ async function importOne(file, extra = {}) {
     id, title: (meta.title || nm.title).slice(0, 300), author: (meta.author || nm.author || '').slice(0, 200), format: fmt, size: buf.byteLength, fileName: file.name || '',
     addedAt: now(), openedAt: 0, finishedAt: 0, progress: 0, page: 0, pages: meta.pages || 0, chapter: '', loc: null, shelves: [], cover: meta.cover || '',
     desc: (meta.desc || '').slice(0, 1500), lang: meta.lang || '', source: extra.source || 'device', driveId: extra.driveId || '', fileAsset: '', noUpload: '', readMs: 0, u: now(), dev: S.dev,
+    folder: extra.folder || '', cat: extra.cat || '', meta: 'done',
   };
   if (keep) { await Store.put('files', id, blob); S.files.add(id); } else MEMF.set(id, blob);
   await persistBook(b);
@@ -955,7 +984,7 @@ async function deleteBook(id) {
   const b = S.books.get(id); if (!b) return;
   if (b.fileAsset) Cloud.deleteAsset(b.fileAsset);
   await Store.del('files', id); S.files.delete(id);
-  const tomb = { id, del: true, title: b.title, u: now(), dev: S.dev };
+  const tomb = { id, del: true, hidden: true, title: b.title, u: now(), dev: S.dev };
   await persistBook(tomb);
   const a = annOf(id); a.items = {}; a.del = true; await persistAnn(id);
   renderAll();
@@ -1560,7 +1589,7 @@ async function openBook(id, loc) {
   if (!blob) {
     const r = remoteOf(b);
     if (r) {
-      showLoading(b, r === 'drive' ? 'Opening from Google Drive…' : 'Opening from your Claude library…'); rd.classList.add('open');
+      showLoading(b, r === 'drive' ? 'Opening from Google Drive…' : r === 'local' ? 'Opening…' : 'Opening from your Claude library…'); rd.classList.add('open');
       try { blob = await fetchRemote(b); } catch (e) { rd.classList.remove('open'); toast('Could not open: ' + (e?.code === 'tool_error' ? 'Google Drive refused the download' : e?.code === 'server_not_connected' ? 'Google Drive is not connected' : e.message || 'check your connection')); return; }
     } else { missingFile(b); return; }
   }
@@ -1577,6 +1606,7 @@ async function openBook(id, loc) {
     await eng.open(loc || b.loc || null);
     $('#rLoad').hidden = true;
     R.changed();
+    if (b.meta === 'pending') enrich(b, blob).then(() => { if (R.b === b) { $('#rTitle').textContent = b.title; $('#rSub').textContent = b.author || ''; } }).catch(() => { });
     if (!b.openedAt || !b.loc) setTimeout(() => { if (R.open && !R.chrome) { setChrome(true); setTimeout(() => R.open && setChrome(false), 2200); } }, 300);
   } catch (e) {
     console.error(e); await closeReader(false); toast('This book could not be opened: ' + (e.message || 'unknown error'));
@@ -1851,6 +1881,7 @@ async function readerMore() {
     { k: 'listen', ic: 'volume', label: Speak.on ? 'Stop reading aloud' : 'Read aloud' },
     { k: 'goto', ic: 'chevr', label: 'Go to page…' },
     { k: 'notes', ic: 'note', label: 'Bookmarks and notes' },
+    (b.driveId || b.fileAsset) && !b.local ? (S.files.has(b.id) ? { k: 'offoff', ic: 'check', label: 'Available offline', sub: 'Tap to remove the offline copy' } : { k: 'offon', ic: 'download', label: 'Make available offline', sub: 'Keep this book on this device' }) : null,
     annList(b.id, 'hl').length ? { k: 'export', ic: 'download', label: 'Export notes' } : null,
     document.fullscreenEnabled ? { k: 'full', ic: 'full', label: document.fullscreenElement ? 'Exit full screen' : 'Full screen' } : null,
     { k: 'info', ic: 'info', label: 'About this book' },
@@ -1859,6 +1890,7 @@ async function readerMore() {
   if (k === 'listen') Speak.on ? Speak.stop() : Speak.start();
   else if (k === 'goto') { const inf = e.info(); const v = await askText('Go to page', `Page (1–${inf.total})`, String(inf.page), 'Go'); const n = parseInt(v, 10); if (n) jumpGlobal(n); }
   else if (k === 'notes') openToc('notes');
+  else if (k === 'offon' || k === 'offoff') makeOffline(b, k === 'offon');
   else if (k === 'export') exportNotes([b]);
   else if (k === 'full') { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch { toast('Full screen is not available here'); } }
   else if (k === 'info') { const inf = e.info(); RSheet.open('About this book', `<div class="binfo">${coverHTML(b)}<div><h4>${esc(b.title)}</h4><p>${esc(b.author || '')}</p></div></div>${b.desc ? `<p class="desc">${esc(b.desc)}</p>` : ''}<dl class="info-grid"><dt>Position</dt><dd>Page ${inf.page} of ${inf.total}</dd><dt>Format</dt><dd>${esc(b.format.toUpperCase())} · ${esc(fmtSize(b.size || 0))}</dd><dt>Time reading</dt><dd>${esc(fmtMins(b.readMs || 0))}</dd></dl>`); }
@@ -2026,7 +2058,7 @@ const Cloud = {
       return changed;
     }
     if (id === 'settings') {
-      if ((d.u || 0) > (S.set.u || 0)) { S.set = { ...DEF, ...d }; Store.put('kv', 'settings', S.set).catch(() => { }); if (R.open) applyReaderLook(); return true; }
+      if ((d.u || 0) > (S.set.u || 0)) { const before = JSON.stringify(S.set.folders || []); S.set = { ...DEF, ...d }; Store.put('kv', 'settings', S.set).catch(() => { }); if (R.open) applyReaderLook(); if (JSON.stringify(S.set.folders || []) !== before) Folders.refreshAll(); return true; }
       if ((S.set.u || 0) > (d.u || 0)) this.queueDoc('settings');
       return false;
     }
@@ -2041,14 +2073,21 @@ const Cloud = {
     return false;
   },
   pushAll() {
-    for (const b of S.books.values()) if ((b.u || 0) > (this.remoteU['book.' + b.id] || 0)) this.flush('book.' + b.id);
-    for (const [id, a] of S.ann) if (Object.keys(a.items).length && (a.u || 0) > (this.remoteU['ann.' + id] || 0)) this.flush('ann.' + id);
-    if ((S.set.u || 0) > (this.remoteU.settings || 0)) this.flush('settings');
+    for (const b of S.books.values()) if ((b.u || 0) > (this.remoteU['book.' + b.id] || 0)) this.pend.add('book.' + b.id);
+    for (const [id, a] of S.ann) if (Object.keys(a.items).length && (a.u || 0) > (this.remoteU['ann.' + id] || 0)) this.pend.add('ann.' + id);
+    if ((S.set.u || 0) > (this.remoteU.settings || 0)) this.pend.add('settings');
+    this.pump();
     if (Object.keys(S.stats.days).length) this.queueDoc('stats', 5000);
   },
   queueBook(id) { this.queueDoc('book.' + id, 2500); },
   queueAnn(id) { this.queueDoc('ann.' + id, 1500); },
-  queueDoc(docId, delay = 1500) { if (!this.col || !this.ready) return; clearTimeout(this.timers[docId]); this.timers[docId] = setTimeout(() => this.flush(docId), delay); },
+  queueDoc(docId, delay = 1500) { if (!this.col || !this.ready) return; clearTimeout(this.timers[docId]); this.timers[docId] = setTimeout(() => { this.pend.add(docId); this.pump(); }, delay); },
+  pend: new Set(), pumping: false, backoff: 0,
+  async pump() {
+    if (this.pumping) return; this.pumping = true;
+    try { while (this.pend.size) { const batch = [...this.pend].slice(0, 3); batch.forEach(d => this.pend.delete(d)); await Promise.all(batch.map(d => this.flush(d))); await sleep(this.backoff || 80); } }
+    finally { this.pumping = false; }
+  },
   build(docId) {
     if (docId.startsWith('book.')) { const b = S.books.get(docId.slice(5)); if (!b) return null; const o = { ...b }; if (o.cover && o.cover.length > 90000) o.cover = ''; return o; }
     if (docId.startsWith('ann.')) { const a = S.ann.get(docId.slice(4)); if (!a) return null; return { id: a.id, items: a.items, u: a.u || now(), del: !!a.del }; }
@@ -2061,10 +2100,10 @@ const Cloud = {
     if (this.inflight.has(docId)) { this.again.add(docId); return; }
     const data = this.build(docId); if (!data) return;
     this.inflight.add(docId); this.setState('syncing');
-    try { await this.col.doc(docId).set(JSON.parse(JSON.stringify(data))); this.remoteU[docId] = data.u || 0; }
+    try { await this.col.doc(docId).set(JSON.parse(JSON.stringify(data))); this.remoteU[docId] = data.u || 0; this.backoff = 0; }
     catch (e) {
       if (e?.code === 'quota_exceeded') toast('Your Claude library storage is full');
-      else if (e?.code === 'unavailable' || e?.code === 'resource_exhausted') setTimeout(() => this.queueDoc(docId, 4000), 2000 + Math.random() * 3000);
+      else if (e?.code === 'unavailable' || e?.code === 'resource_exhausted') { this.backoff = 2500; setTimeout(() => { this.pend.add(docId); this.pump(); }, 2000 + Math.random() * 3000); }
       else if (e?.code === 'invalid_argument' && docId.startsWith('ann.')) toast('Too many notes in one book to sync');
     } finally {
       this.inflight.delete(docId); if (this.again.delete(docId)) this.flush(docId);
@@ -2078,7 +2117,7 @@ const Cloud = {
     try {
       for (const b of liveBooks()) {
         if (!R.open && !this.ready) break;
-        if (b.fileAsset || b.noUpload || b.driveId || !S.files.has(b.id)) continue;
+        if (b.fileAsset || b.noUpload || b.driveId || b.local || !S.files.has(b.id)) continue;
         const blob = await Store.get('files', b.id).catch(() => null); if (!blob) continue;
         const res = await this.uploadBook(b, blob);
         if (res === 'stop') break;
@@ -2145,6 +2184,26 @@ const Drive = {
     const p = this.payload(r) || {};
     return { files: (p.files || []).filter(f => f && f.id && !/folder/.test(f.mimeType || '')).map(f => ({ id: String(f.id), title: String(f.title || f.name || 'Untitled'), mimeType: String(f.mimeType || ''), size: +f.fileSize || 0, modified: f.modifiedTime || '' })), next: p.nextPageToken || null };
   },
+  async call(tool, input) { const r = await this.mcp.callTool(this.SERVER, tool, input); return this.payload(r) || {}; },
+  async folders(parentId, q) {
+    let query = "mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+    if (q) query += ` and title contains '${q.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`; else query += ` and parentId = '${parentId || 'root'}'`;
+    const out = []; let tok = null, n = 0;
+    do { const input = { query, pageSize: 100, excludeContentSnippets: true }; if (tok) input.pageToken = tok; const p = await this.call('search_files', input); for (const f of p.files || []) if (f && f.id) out.push({ id: String(f.id), name: String(f.title || 'Folder'), parentId: f.parentId || '' }); tok = p.nextPageToken || null; } while (tok && ++n < 5);
+    return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  },
+  async booksIn(folderId, onPage) {
+    const query = `'${folderId}' in ancestors and trashed = false and (mimeType = 'application/epub+zip' or mimeType = 'application/pdf')`;
+    const out = []; let tok = null, n = 0;
+    do { const input = { query, pageSize: 100, excludeContentSnippets: true }; if (tok) input.pageToken = tok; const p = await this.call('search_files', input); for (const f of p.files || []) { if (!f || !f.id) continue; const mt = String(f.mimeType || ''); if (!/epub|pdf/.test(mt)) continue; out.push({ id: String(f.id), title: String(f.title || 'Untitled'), mimeType: mt, size: +f.fileSize || 0, parentId: String(f.parentId || ''), modified: f.modifiedTime || '' }); } tok = p.nextPageToken || null; onPage && onPage(out.length); } while (tok && ++n < 60);
+    return out;
+  },
+  async folderMap(rootId, maxPages = 5) {
+    let query = "mimeType = 'application/vnd.google-apps.folder' and trashed = false"; if (rootId) query += ` and '${rootId}' in ancestors`;
+    const map = {}; let tok = null, n = 0;
+    do { const input = { query, pageSize: 100, excludeContentSnippets: true }; if (tok) input.pageToken = tok; const p = await this.call('search_files', input); for (const f of p.files || []) if (f && f.id) map[String(f.id)] = { name: String(f.title || ''), parentId: String(f.parentId || '') }; tok = p.nextPageToken || null; } while (tok && ++n < maxPages);
+    return map;
+  },
   async download(f) {
     const r = await this.mcp.callTool(this.SERVER, 'download_file_content', { fileId: f.id });
     const b64 = findB64(r); if (!b64) throw new Error('Drive returned no file content');
@@ -2196,14 +2255,269 @@ async function driveSheet() {
   load(false);
 }
 
+/* ===================== linked folders ===================== */
+const CAN_DIR_HANDLE = typeof window.showDirectoryPicker === 'function' && !IN_FRAME;
+const cleanFolderName = s => String(s || '').replace(/^\s*\d{1,3}[\s._-]+/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() || String(s || 'Folder');
+async function idFor(kind, key) { return 'b' + (await sha256(new TextEncoder().encode(kind + ':' + key))).slice(0, 24); }
+const fmtFromName = (name, mime) => /pdf/i.test(mime || '') || /\.pdf$/i.test(name) ? 'pdf' : /\.txt$/i.test(name) ? 'txt' : 'epub';
+const offFolders = () => new Set(lsGet('offFolders', []));
+function isLocalBook(b) { return S.files.has(b.id) || !!(b.local && Folders.localById(b.local.fid)?.handle); }
+function newBook(o) {
+  return { addedAt: now(), openedAt: 0, finishedAt: 0, progress: 0, page: 0, pages: 0, chapter: '', loc: null, shelves: [], cover: '', desc: '', lang: '', fileAsset: '', noUpload: '', readMs: 0, meta: 'pending', u: now(), dev: S.dev, ...o };
+}
+
+const Folders = {
+  local: [], status: {}, scanning: new Set(), names: {},
+  async load() { try { this.local = (await Store.get('kv', 'lfolders')) || []; } catch { this.local = []; } },
+  async saveLocal() { try { await Store.put('kv', 'lfolders', this.local); } catch { } },
+  drive() { return (S.set.folders || []).filter(f => f && f.kind === 'drive'); },
+  localById(id) { return this.local.find(f => f.id === id); },
+  all() { return [...this.drive(), ...this.local]; },
+  books(fid) { return liveBooks().filter(b => b.folder === fid); },
+  setStatus(fid, txt) { if (txt) this.status[fid] = txt; else delete this.status[fid]; renderFolderStatus(); },
+
+  /* ---------- Google Drive ---------- */
+  async linkDrive(folder) {
+    const list = S.set.folders || [];
+    if (list.some(f => f.kind === 'drive' && f.driveId === folder.id)) { toast(`“${folder.name}” is already linked`); return; }
+    const f = { id: 'f' + rid(), kind: 'drive', driveId: folder.id, name: folder.name, addedAt: now() };
+    S.set.folders = [...list, f]; await persistSettings();
+    S.ltab = 'folders'; go('library'); renderLibrary();
+    await this.scanDrive(f);
+  },
+  async scanDrive(f) {
+    if (!Drive.ok || this.scanning.has(f.id)) return; this.scanning.add(f.id);
+    this.setStatus(f.id, 'Looking for books…');
+    try {
+      const files = await Drive.booksIn(f.driveId, n => this.setStatus(f.id, `Found ${n} books…`));
+      const byDrive = new Map(liveBooks().filter(b => b.driveId).map(b => [b.driveId, b]));
+      if (files.some(x => x.parentId && x.parentId !== f.driveId && this.names[x.parentId] == null)) { try { const m = await Drive.folderMap(f.driveId, 10); for (const [id, v] of Object.entries(m)) this.names[id] = v.name; } catch { } }
+      let added = 0;
+      for (const x of files) {
+        const cat = x.parentId && x.parentId !== f.driveId ? cleanFolderName(this.names[x.parentId]) : '';
+        const ex = byDrive.get(x.id);
+        if (ex) { const upd = {}; if (ex.folder !== f.id) upd.folder = f.id; if (cat && ex.cat !== cat) upd.cat = cat; if (Object.keys(upd).length) await touchBook(ex, upd); continue; }
+        const id = await idFor('drive', x.id); const old = S.books.get(id);
+        if (old && (!old.del || old.hidden)) continue;
+        const nm = titleFromName(x.title);
+        await persistBook(newBook({ id, title: nm.title, author: nm.author, format: fmtFromName(x.title, x.mimeType), size: x.size, fileName: x.title, source: 'drive', driveId: x.id, folder: f.id, cat }));
+        added++; if (added % 12 === 0) renderAll();
+      }
+      const seen = new Set(files.map(x => x.id)); let removed = 0;
+      for (const b of this.books(f.id)) if (b.driveId && !seen.has(b.driveId) && !b.progress && !annList(b.id).length && !S.files.has(b.id)) { await persistBook({ id: b.id, del: true, title: b.title, u: now(), dev: S.dev }); removed++; }
+      f.count = files.length; f.scanned = now();
+      const list = (S.set.folders || []).map(x => x.id === f.id ? { ...x, count: f.count, scanned: f.scanned } : x); S.set.folders = list; persistSettings();
+      this.setStatus(f.id, ''); renderAll();
+      if (added) toast(`${plural(added, 'book')} added from “${f.name}”`); else if (removed) toast(`${plural(removed, 'book')} removed from “${f.name}”`);
+      Work.kick();
+    } catch (e) {
+      this.setStatus(f.id, e?.code === 'server_not_connected' ? 'Google Drive is not connected in Claude' : e?.code === 'needs_reauth' ? 'Reconnect Google Drive in Claude settings' : e?.code === 'not_in_manifest' || e?.code === 'approval_required' ? 'Drive access was not allowed — tap Refresh and choose Allow' : 'Could not reach Google Drive — tap Refresh to try again');
+    } finally { this.scanning.delete(f.id); }
+  },
+  async refreshAll(force) {
+    for (const f of this.drive()) if (force || !f.scanned || now() - f.scanned > 5 * 60000 || !this.books(f.id).length) await this.scanDrive(f);
+    for (const f of this.local) if (f.handle) await this.scanLocal(f, false);
+    Work.kick();
+  },
+
+  /* ---------- folder on this device ---------- */
+  async linkLocal() {
+    if (CAN_DIR_HANDLE) {
+      let h; try { h = await window.showDirectoryPicker({ id: 'folio-books', mode: 'read' }); } catch (e) { if (e?.name !== 'AbortError') toast('Folder access is not available here'); return; }
+      for (const f of this.local) { try { if (f.handle && await f.handle.isSameEntry(h)) { toast(`“${h.name}” is already linked`); return this.scanLocal(f, true); } } catch { } }
+      const f = { id: 'l' + rid(), kind: 'local', name: h.name, handle: h, addedAt: now() };
+      this.local.push(f); await this.saveLocal(); S.ltab = 'folders'; go('library'); renderLibrary();
+      await this.scanLocal(f, true); return;
+    }
+    this.pendingOnce = true; $('#dirIn').click();
+  },
+  async walk(dir, base, out, depth = 0) {
+    if (depth > 8 || out.length > 5000) return;
+    for await (const [name, h] of dir.entries()) {
+      if (name.startsWith('.')) continue;
+      if (h.kind === 'directory') await this.walk(h, base + name + '/', out, depth + 1);
+      else if (BOOK_RE.test(name)) out.push({ path: base + name, name, h, dir: base.split('/').filter(Boolean).pop() || '' });
+    }
+  },
+  async perm(f, ask) {
+    if (!f.handle) return false;
+    try { let p = await f.handle.queryPermission({ mode: 'read' }); if (p !== 'granted' && ask) p = await f.handle.requestPermission({ mode: 'read' }); return p === 'granted'; } catch { return false; }
+  },
+  async scanLocal(f, ask) {
+    if (this.scanning.has(f.id)) return;
+    if (!(await this.perm(f, ask))) { this.setStatus(f.id, 'Tap Refresh to allow access to this folder again'); return; }
+    this.scanning.add(f.id); this.setStatus(f.id, 'Reading folder…');
+    try {
+      const items = []; await this.walk(f.handle, '', items);
+      let added = 0; const seen = new Set();
+      for (const it of items) {
+        let file; try { file = await it.h.getFile(); } catch { continue; }
+        const id = await idFor('local', f.id + ':' + it.path + ':' + file.size); seen.add(id);
+        const ex = S.books.get(id); if (ex && (!ex.del || ex.hidden)) continue;
+        const nm = titleFromName(it.name);
+        await persistBook(newBook({ id, title: nm.title, author: nm.author, format: fmtFromName(it.name, file.type), size: file.size, fileName: it.name, source: 'folder', folder: f.id, local: { fid: f.id, path: it.path }, cat: it.dir ? cleanFolderName(it.dir) : '' }), false);
+        added++; if (added % 12 === 0) renderAll();
+      }
+      for (const b of this.books(f.id)) if (!seen.has(b.id) && !b.progress && !annList(b.id).length) await persistBook({ id: b.id, del: true, title: b.title, u: now(), dev: S.dev }, false);
+      f.count = items.length; f.scanned = now(); await this.saveLocal();
+      this.setStatus(f.id, ''); renderAll(); if (added) toast(`${plural(added, 'book')} added from “${f.name}”`);
+      Work.kick();
+    } catch (e) { console.warn(e); this.setStatus(f.id, 'Could not read this folder — tap Refresh'); }
+    finally { this.scanning.delete(f.id); }
+  },
+  async importOnce(files) {
+    files = files.filter(f => BOOK_RE.test(f.name)); if (!files.length) { toast('No EPUB, PDF or TXT files in that folder'); return; }
+    const root = (files[0].webkitRelativePath || '').split('/')[0] || 'Folder';
+    let f = this.local.find(x => !x.handle && x.name === root);
+    if (!f) { f = { id: 'l' + rid(), kind: 'local', name: root, handle: null, addedAt: now() }; this.local.push(f); }
+    f.count = files.length; f.scanned = now(); await this.saveLocal();
+    S.ltab = 'folders'; go('library'); this.setStatus(f.id, `Adding ${files.length} books…`);
+    let i = 0;
+    for (const file of files) {
+      i++; this.setStatus(f.id, `Adding ${i} of ${files.length}…`);
+      const parts = (file.webkitRelativePath || '').split('/'); const cat = parts.length > 2 ? cleanFolderName(parts[parts.length - 2]) : '';
+      try { const b = await importOne(file, { folder: f.id, cat, quiet: true }); if (b) { } } catch (e) { console.warn(e); }
+      if (i % 8 === 0) renderAll();
+    }
+    this.setStatus(f.id, ''); renderAll(); toast(`Folder “${root}” is in your library`);
+  },
+  async readLocal(b, ask = true) {
+    const f = this.localById(b.local?.fid); if (!f || !f.handle) throw new Error('this folder is not linked on this device');
+    if (!(await this.perm(f, ask))) throw new Error('allow access to the folder “' + f.name + '” first');
+    let h = f.handle; const parts = b.local.path.split('/');
+    for (let i = 0; i < parts.length - 1; i++) h = await h.getDirectoryHandle(parts[i]);
+    const file = await (await h.getFileHandle(parts[parts.length - 1])).getFile();
+    return new Blob([await file.arrayBuffer()], { type: MIME[b.format] });
+  },
+  async unlink(fid) {
+    const f = this.all().find(x => x.id === fid); if (!f) return;
+    const bs = this.books(fid); const keep = bs.filter(b => b.progress || annList(b.id).length).length;
+    const k = await menu(`Remove “${f.name}”?`, [
+      { k: 'books', ic: 'delete', label: 'Remove the folder and its unread books', sub: keep ? `${plural(keep, 'book')} you started or annotated stay in your library` : `${plural(bs.length, 'book')} leave your library`, danger: true },
+      { k: 'keep', ic: 'library', label: 'Stop following, keep all books' },
+    ]);
+    if (!k) return;
+    if (f.kind === 'drive') { S.set.folders = (S.set.folders || []).filter(x => x.id !== fid); await persistSettings(); }
+    else { this.local = this.local.filter(x => x.id !== fid); await this.saveLocal(); }
+    for (const b of bs) {
+      if (k === 'books' && !b.progress && !annList(b.id).length) { await Store.del('files', b.id).catch(() => { }); S.files.delete(b.id); await persistBook({ id: b.id, del: true, title: b.title, u: now(), dev: S.dev }, f.kind === 'drive'); }
+      else await touchBook(b, { folder: '' }, f.kind === 'drive');
+    }
+    renderAll(); toast('Folder removed');
+  },
+};
+
+/* background work: covers and details, offline copies */
+const Work = {
+  running: false, done: 0,
+  next() {
+    const books = liveBooks();
+    return books.find(b => b.meta === 'pending' && (b.driveId ? Drive.ok : b.local ? Folders.localById(b.local.fid)?.handle : false) && !this.skip?.has(b.id));
+  },
+  left() { return liveBooks().filter(b => b.meta === 'pending' && (b.driveId ? Drive.ok : !!b.local)).length; },
+  kick() { if (!this.running) this.run(); },
+  async run() {
+    this.running = true; this.skip = this.skip || new Set();
+    try {
+      let b;
+      while ((b = this.next())) {
+        if (R.open && R.busy) { await sleep(800); continue; }
+        renderFolderStatus();
+        try {
+          let blob = MEMF.get(b.id) || (S.files.has(b.id) ? await Store.get('files', b.id) : null);
+          if (!blob) blob = b.local ? await Folders.readLocal(b, false) : await fetchRemote(b, true);
+          if (b.meta === 'pending') await enrich(b, blob);
+          MEMF.delete(b.id);
+          this.done++; if (this.done % 6 === 0) renderAll();
+        } catch (e) { console.warn('work', b.title, e); this.skip.add(b.id); if (e?.code === 'server_not_connected' || e?.code === 'needs_reauth') break; }
+        await sleep(250);
+      }
+    } finally { this.running = false; renderAll(); renderFolderStatus(); }
+  },
+};
+async function enrich(b, blob) {
+  let meta = {};
+  try { if (b.format === 'epub') meta = await epubMeta(blob); else if (b.format === 'pdf') meta = await pdfMeta(await blob.arrayBuffer()); } catch (e) { console.warn('meta', e); }
+  const upd = { meta: 'done' };
+  if (meta.title && meta.title.length > 1 && !/^untitled$/i.test(meta.title)) upd.title = meta.title.slice(0, 300);
+  if (meta.author) upd.author = meta.author.slice(0, 200);
+  if (meta.cover) upd.cover = meta.cover; if (meta.desc) upd.desc = meta.desc.slice(0, 1500); if (meta.lang) upd.lang = meta.lang; if (meta.pages) upd.pages = meta.pages;
+  await touchBook(b, upd, !b.local);
+}
+
+/* ---------- folder UI ---------- */
+function folderRow(f) {
+  const bs = Folders.books(f.id); const st = Folders.status[f.id];
+  const stored = bs.filter(b => S.files.has(b.id)).length;
+  const sub = st || `${plural(bs.length, 'book')}${f.kind === 'drive' ? (stored ? ` · ${stored} available offline` : ' · open from Google Drive') : f.handle ? ' · stays up to date' : ' · added once'}${f.scanned ? ' · checked ' + ago(f.scanned) : ''}`;
+  return `<div class="fold" data-fid="${esc(f.id)}"><span class="fic ${f.kind}">${ic(f.kind === 'drive' ? 'drive' : 'folder')}</span><div class="fm"><b>${esc(f.name)}</b><small data-fst="${esc(f.id)}">${esc(sub)}</small></div>
+  <div class="facts"><button class="ib" data-act="fold-scan" aria-label="Refresh ${esc(f.name)}">${ic('sync')}</button><button class="ib" data-act="fold-more" aria-label="More for ${esc(f.name)}">${ic('more')}</button></div></div>`;
+}
+const ago = t => { const s = (now() - t) / 1000; return s < 90 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : fmtDate(t); };
+function renderFolders() {
+  const el = $('#libFolders'); if (!el) return; const all = Folders.all();
+  el.innerHTML = `${all.length ? all.map(folderRow).join('') : `<div class="empty" style="padding-top:20px"><h2>Choose your books folder</h2><p>Point Folio at a folder once. Every EPUB and PDF inside, including subfolders, appears in your library, and new books show up by themselves.</p></div>`}
+  <div class="fadd">${Drive.ok ? `<button class="btn fill" data-act="link-drive">${ic('drive')}Google Drive folder</button>` : ''}<button class="btn ${Drive.ok ? 'tonal' : 'fill'}" data-act="link-local">${ic('folder')}Folder on this device</button></div>
+  ${!Drive.ok && !IN_FRAME ? '<p class="note-sm">Google Drive folders can be linked when Folio is opened inside Claude. Here, choose a folder on this device.</p>' : ''}`;
+}
+function renderFolderStatus() {
+  for (const el of $$('[data-fst]')) { const f = Folders.all().find(x => x.id === el.dataset.fst); if (f) { const tmp = document.createElement('div'); tmp.innerHTML = folderRow(f); el.textContent = tmp.querySelector('small').textContent; } }
+  const ls = $('#libStatus'); if (ls) { const n = Work.running ? Work.left() : 0; const scan = Object.values(Folders.status)[0]; ls.textContent = scan || (n ? `Getting covers and details · ${n} left` : ''); ls.hidden = !ls.textContent; }
+}
+async function folderMore(fid) {
+  const f = Folders.all().find(x => x.id === fid); if (!f) return;
+  const k = await menu(f.name, [{ k: 'show', ic: 'library', label: 'Show its books' }, { k: 'scan', ic: 'sync', label: 'Check for new books' }, { k: 'rm', ic: 'delete', label: 'Remove folder', danger: true }]);
+  if (k === 'show') { S.filter = 'folder:' + fid; S.ltab = 'books'; renderLibrary(); }
+  else if (k === 'scan') f.kind === 'drive' ? Folders.scanDrive(f) : f.handle ? Folders.scanLocal(f, true) : Folders.linkLocal();
+  else if (k === 'rm') Folders.unlink(fid);
+}
+
+/* Drive folder picker */
+async function driveFolderPicker() {
+  if (!Drive.ok) { toast('Google Drive folders can be linked when Folio is opened inside Claude'); return; }
+  const body = AppSheet.open('Choose your books folder', `<form class="p-search" id="fpForm" style="margin:0 0 6px;background:var(--s3)"><input id="fpQ" type="search" placeholder="Search folders" autocomplete="off" enterkeyhint="search"><button class="ib" aria-label="Search">${ic('search')}</button></form>
+  <div id="fpSug"></div><div class="crumbs" id="fpCrumbs"></div><div id="fpList"><div class="p-empty"><div class="spinner" style="margin:0 auto"></div></div></div>
+  <div class="fpbar"><button class="btn fill" id="fpUse" disabled>${ic('check')}<span id="fpUseLbl">Use this folder</span></button></div>`);
+  let path = [{ id: 'root', name: 'My Drive' }]; let gen = 0;
+  const list = body.querySelector('#fpList'), crumbs = body.querySelector('#fpCrumbs'), use = body.querySelector('#fpUse');
+  const cur = () => path[path.length - 1];
+  const setUse = () => { const c = cur(); use.disabled = false; body.querySelector('#fpUseLbl').textContent = c.id === 'root' ? 'Use all of My Drive' : `Use “${c.name}”`; };
+  const drawCrumbs = () => { crumbs.innerHTML = path.map((p, i) => `<button data-ci="${i}">${esc(p.name)}</button>`).join('<span>›</span>'); };
+  const row = f => `<button class="frow" data-id="${esc(f.id)}" data-name="${esc(f.name)}">${ic('folder')}<span>${esc(f.name)}${f.sub ? `<small>${esc(f.sub)}</small>` : ''}</span>${ic('chevr')}</button>`;
+  const fail = e => { list.innerHTML = `<div class="p-empty">${e?.code === 'server_not_connected' ? 'Google Drive is not connected. Add it in claude.ai Settings → Connectors.' : e?.code === 'needs_reauth' ? 'Reconnect Google Drive in claude.ai Settings → Connectors.' : e?.code === 'not_in_manifest' || e?.code === 'approval_required' ? 'Access to Google Drive was not allowed. Close this and try again, then choose Allow.' : 'Google Drive could not be reached. Try again in a moment.'}</div>`; };
+  const open = async () => { const g = ++gen; drawCrumbs(); setUse(); list.innerHTML = '<div class="p-empty"><div class="spinner" style="margin:0 auto"></div></div>'; try { const fs = await Drive.folders(cur().id); if (g !== gen) return; list.innerHTML = fs.length ? fs.map(row).join('') : '<div class="p-empty">No subfolders here. Tap the button below to use this folder.</div>'; } catch (e) { if (g === gen) fail(e); } };
+  body.querySelector('#fpCrumbs').onclick = ev => { const b = ev.target.closest('[data-ci]'); if (!b) return; path = path.slice(0, +b.dataset.ci + 1); open(); };
+  body.onclick = ev => { const r = ev.target.closest('.frow'); if (!r) return; const sug = r.closest('#fpSug'); if (sug && r.dataset.pick) { AppSheet.close(); Folders.linkDrive({ id: r.dataset.id, name: r.dataset.name }); return; } path.push({ id: r.dataset.id, name: r.dataset.name }); body.querySelector('#fpQ').value = ''; open(); };
+  use.onclick = () => { const c = cur(); AppSheet.close(); Folders.linkDrive({ id: c.id, name: c.id === 'root' ? 'My Drive' : c.name }); };
+  body.querySelector('#fpForm').onsubmit = async ev => { ev.preventDefault(); const q = body.querySelector('#fpQ').value.trim(); if (!q) return open(); const g = ++gen; list.innerHTML = '<div class="p-empty"><div class="spinner" style="margin:0 auto"></div></div>'; try { const fs = await Drive.folders(null, q); if (g !== gen) return; list.innerHTML = fs.length ? fs.map(row).join('') : `<div class="p-empty">No folder named “${esc(q)}”.</div>`; } catch (e) { if (g === gen) fail(e); } };
+  open();
+  suggestFolders(body.querySelector('#fpSug'));
+}
+async function suggestFolders(box) {
+  try {
+    const p = await Drive.call('search_files', { query: "(mimeType = 'application/epub+zip' or mimeType = 'application/pdf') and trashed = false", pageSize: 100, excludeContentSnippets: true });
+    const files = (p.files || []).filter(f => /epub/.test(f.mimeType || '') || /\.epub$/i.test(f.title || ''));
+    const count = {}; for (const f of files) if (f.parentId) count[f.parentId] = (count[f.parentId] || 0) + 1;
+    const parents = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 8); if (!parents.length) return;
+    let map = {}; try { map = await Drive.folderMap(null, 5); } catch { }
+    const metas = {}; for (const [id] of parents) if (map[id]) { metas[id] = map[id]; Folders.names[id] = map[id].name; }
+    const gp = {}; for (const [id, n] of parents) { const m = metas[id]; if (m && m.parentId && map[m.parentId]) { (gp[m.parentId] ||= { n: 0, k: 0 }); gp[m.parentId].n += n; gp[m.parentId].k++; } }
+    const sug = [];
+    for (const [id, g] of Object.entries(gp)) if (g.k >= 2 && map[id]?.name) sug.push({ id, name: map[id].name, sub: `${g.k} folders with books — includes all of them` });
+    for (const [id, n] of parents) if (metas[id]?.name) sug.push({ id, name: metas[id].name, sub: `${n}+ books` });
+    if (!sug.length || !box.isConnected) return;
+    box.innerHTML = `<p class="note-sm" style="margin:6px 4px">Folders with your books</p>${sug.slice(0, 6).map(f => `<button class="frow sug" data-pick="1" data-id="${esc(f.id)}" data-name="${esc(f.name)}">${ic('drive')}<span>${esc(f.name)}<small>${esc(f.sub)}</small></span>${ic('add')}</button>`).join('')}<p class="note-sm" style="margin:12px 4px 2px">Or browse</p>`;
+  } catch { }
+}
+
 /* ===================== add books ===================== */
 function addSheet() {
-  const fine = matchMedia('(pointer:fine)').matches;
   menu('Add books', [
-    { k: 'device', ic: 'upload', label: 'From this device', sub: /Android/i.test(navigator.userAgent) ? 'Phone storage, Downloads or Google Drive in the file picker' : 'EPUB, PDF or TXT files' },
-    fine && 'webkitdirectory' in document.createElement('input') ? { k: 'folder', ic: 'folder', label: 'A whole folder', sub: 'Adds every EPUB, PDF and TXT inside' } : null,
-    Drive.ok ? { k: 'drive', ic: 'drive', label: 'Browse Google Drive', sub: 'Your EPUB and PDF files on Drive' } : null,
-  ]).then(k => { if (k === 'device') $('#fileIn').click(); else if (k === 'folder') $('#dirIn').click(); else if (k === 'drive') driveSheet(); });
+    Drive.ok ? { k: 'dfolder', ic: 'drive', label: 'Google Drive folder', sub: 'Every book in the folder appears and stays up to date' } : null,
+    { k: 'lfolder', ic: 'folder', label: 'Folder on this device', sub: CAN_DIR_HANDLE ? 'Every book in the folder appears and stays up to date' : 'Adds every EPUB, PDF and TXT in the folder' },
+    { k: 'device', ic: 'upload', label: 'Single files', sub: /Android/i.test(navigator.userAgent) ? 'From phone storage, or Google Drive in the file picker' : 'EPUB, PDF or TXT files' },
+    Drive.ok ? { k: 'drive', ic: 'search', label: 'Single files from Google Drive' } : null,
+  ]).then(k => { if (k === 'dfolder') driveFolderPicker(); else if (k === 'lfolder') Folders.linkLocal(); else if (k === 'device') $('#fileIn').click(); else if (k === 'drive') driveSheet(); });
 }
 const BOOK_RE = /\.(epub|pdf|txt)$/i;
 
@@ -2244,12 +2558,14 @@ async function boot() {
     if (set) S.set = { ...DEF, ...set }; if (stats && stats.days) S.stats = stats;
   } catch (e) { console.warn(e); }
   if (!THEMES[S.set.theme]) S.set.theme = 'light';
+  await Folders.load();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch { }
   const v = (location.hash || '').slice(1); go(['home', 'library', 'notes'].includes(v) ? v : 'home', false);
   if (v === 'read') { try { history.replaceState(null, '', '#home'); } catch { } }
   wire();
   syncBadge();
-  Cloud.init(); Drive.init();
+  Cloud.init(); Drive.init().then(() => Folders.refreshAll()).catch(() => { });
+  if (!IN_FRAME) setTimeout(() => Folders.refreshAll(), 400);
   if (!IN_FRAME && 'serviceWorker' in navigator && /^https:|^http:\/\/localhost/.test(location.href)) { navigator.serviceWorker.register('sw.js').catch(() => { }); }
   handleLaunch();
 }
@@ -2273,6 +2589,9 @@ function wire() {
     else if (act === 'more') bookMenu(id);
     else if (act === 'add-device') $('#fileIn').click();
     else if (act === 'add-drive') driveSheet();
+    else if (act === 'link-drive') driveFolderPicker();
+    else if (act === 'link-local') Folders.linkLocal();
+    else if (act && act.startsWith('fold-')) { const fid = t.closest('[data-fid]')?.dataset.fid; const f = Folders.all().find(x => x.id === fid); if (!f) return; if (act === 'fold-scan') f.kind === 'drive' ? Folders.scanDrive(f) : f.handle ? Folders.scanLocal(f, true) : Folders.linkLocal(); else if (act === 'fold-more') folderMore(fid); }
     else if (act === 'new-shelf') newShelf();
     else if (act === 'export-all') exportNotes(liveBooks().filter(b => annList(b.id, 'hl').length));
     else if (act === 'export-book') { const b = book(id); if (b) exportNotes([b]); }
@@ -2280,7 +2599,7 @@ function wire() {
   });
   document.querySelector('main').addEventListener('contextmenu', ev => { const c = ev.target.closest('.bk'); if (c && c.dataset.id) { ev.preventDefault(); bookMenu(c.dataset.id); } });
   $('#fileIn').onchange = async ev => { const fs = [...ev.target.files]; ev.target.value = ''; await importFiles(fs); };
-  $('#dirIn').onchange = async ev => { const fs = [...ev.target.files].filter(f => BOOK_RE.test(f.name)); ev.target.value = ''; if (!fs.length) { toast('No EPUB, PDF or TXT files in that folder'); return; } await importFiles(fs); };
+  $('#dirIn').onchange = async ev => { const fs = [...ev.target.files]; ev.target.value = ''; await Folders.importOnce(fs); };
   let dragN = 0; const drop = $('#drop');
   addEventListener('dragenter', e => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; dragN++; drop.classList.add('on'); e.preventDefault(); });
   addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
