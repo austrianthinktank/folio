@@ -523,6 +523,7 @@ const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { 
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const lsGet = (k, d) => { try { const v = localStorage.getItem('folio.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem('folio.' + k, JSON.stringify(v)); } catch { } };
+const BUILD = '29 Nov 2026 13:53 UTC';
 const IN_FRAME = (() => { try { return window.self !== window.top; } catch { return true; } })();
 
 /* ===================== icons (Material Symbols, Apache 2.0) ===================== */
@@ -1508,7 +1509,7 @@ class PdfView {
     pg.style.setProperty('--total-scale-factor', vp.scale); pg.style.setProperty('--scale-round-x', '1px'); pg.style.setProperty('--scale-round-y', '1px');
     try { const t = new this.lib.TextLayer({ textContentSource: page.streamTextContent({ includeMarkedContent: true, disableNormalization: true }), container: tl, viewport: vp }); await t.render(); tl.style.width = Math.floor(vp.width) + 'px'; tl.style.height = Math.floor(vp.height) + 'px'; const end = document.createElement('div'); end.className = 'endOfContent'; tl.appendChild(end); } catch { }
   }
-  async renderLive() { const ok = await this.draw(this.live, this.p, true); if (ok === false) return; R.changed(); this.st.style.touchAction = this.zoomed ? 'pan-x pan-y' : 'pan-y'; setTimeout(() => this.prefetch(), 60); }
+  async renderLive() { const ok = await this.draw(this.live, this.p, true); if (ok === false) return; R.changed(); this.st.style.touchAction = this.zoomed ? 'pan-x pan-y' : 'none'; setTimeout(() => this.prefetch(), 60); }
   async prefetch() {
     for (const pn of [this.p + 1, this.p - 1]) {
       if (pn < 1 || pn > this.n || !R.open || R.eng !== this) continue;
@@ -1610,7 +1611,7 @@ async function openBook(id, loc) {
     let eng;
     if (b.format === 'pdf') eng = new PdfView(blob, b);
     else { await fontsReady(); const src = b.format === 'epub' ? await Epub.open(blob) : await TxtSource.open(blob); eng = new Reflow(src, b); }
-    R.eng = eng; $('#rStage').style.touchAction = 'pan-y';
+    R.eng = eng; $('#rStage').style.touchAction = 'none';
     await eng.open(loc || b.loc || null);
     $('#rLoad').hidden = true;
     R.changed();
@@ -1641,7 +1642,7 @@ async function closeReader(fromUser = true) {
 
 /* ===================== page turning (Play Books style) ===================== */
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const turnMode = () => (reduceMotion() ? 'none' : ['curl', 'slide', 'none'].includes(S.set.anim) ? S.set.anim : 'curl');
+const turnMode = () => (['curl', 'slide', 'none'].includes(S.set.anim) ? S.set.anim : 'curl');
 const ease = t => 1 - Math.pow(1 - t, 3);
 function tween(ms, step) { return new Promise(res => { const t0 = performance.now(); const f = now2 => { const k = clamp((now2 - t0) / ms, 0, 1); step(ease(k)); if (k < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); }); }
 function setX(el, x) { if (el) el.style.transform = x ? `translate3d(${x}px,0,0)` : ''; }
@@ -2599,7 +2600,7 @@ async function appMenu() {
     liveBooks().some(b => annList(b.id, 'hl').length) ? { k: 'export', ic: 'download', label: 'Export all notes' } : null,
     installEvt ? { k: 'install', ic: 'install', label: 'Install app', sub: 'Home-screen icon, works offline' } : null,
     !IN_FRAME ? null : { k: 'offline', ic: 'install', label: 'Use offline on your phone', sub: 'austrianthinktank.github.io/folio' },
-    { k: 'storage', ic: 'info', label: 'Storage used' },
+    { k: 'storage', ic: 'info', label: 'Storage used', sub: 'Version ' + BUILD },
   ]);
   if (k === 'sync') syncSheet();
   else if (k === 'export') exportNotes(liveBooks().filter(b => annList(b.id, 'hl').length));
@@ -2683,6 +2684,7 @@ function wire() {
   const st = $('#rStage');
   st.addEventListener('pointerdown', stagePointerDown); st.addEventListener('pointermove', stagePointerMove, { passive: false });
   st.addEventListener('pointerup', stagePointerUp); st.addEventListener('pointercancel', stagePointerCancel);
+  st.addEventListener('touchmove', ev => { if (G.drag || G.pinch) ev.preventDefault(); }, { passive: false });
   st.addEventListener('click', ev => { const a = ev.target.closest('a'); if (a && !a.getAttribute('href')) ev.preventDefault(); });
   st.addEventListener('contextmenu', ev => { if (G.drag) ev.preventDefault(); });
   st.addEventListener('wheel', ev => { if (!R.eng || R.eng.zoomed) { if (ev.ctrlKey && R.eng?.setZoom) { ev.preventDefault(); R.eng.setZoom(R.eng.zoom * (ev.deltaY < 0 ? 1.15 : .87)); } return; } if (ev.ctrlKey) return; ev.preventDefault(); if (R.wheelT && now() - R.wheelT < 380) return; const d = Math.abs(ev.deltaY) > Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX; if (Math.abs(d) < 12) return; R.wheelT = now(); turn(d > 0 ? 1 : -1); }, { passive: false });
