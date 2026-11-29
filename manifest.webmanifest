@@ -1,0 +1,26 @@
+{
+  "name": "Folio Books",
+  "short_name": "Folio",
+  "description": "Your own book reader for EPUB, PDF and TXT. Works offline.",
+  "id": "./",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/epub+zip": [".epub"], "application/pdf": [".pdf"], "text/plain": [".txt"] } }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [ { "name": "file", "accept": ["application/epub+zip", ".epub", "application/pdf", ".pdf", "text/plain", ".txt"] } ] }
+  }
+}
